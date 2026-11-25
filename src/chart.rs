@@ -11,7 +11,7 @@ use ratatui::{
     widgets::StatefulWidget,
 };
 
-use crate::chart_data::{Candle, Range, Series};
+use crate::market::history::{Candle, Range, Series};
 use crate::theme;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

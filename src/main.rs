@@ -1,5 +1,4 @@
 mod chart;
-mod chart_data;
 mod chart_view;
 mod commands;
 mod exchanges;
@@ -176,8 +175,8 @@ fn quote_entry(text: &str) -> Entry {
 fn chart_command(terminal: &mut DefaultTerminal, text: &str) -> io::Result<Entry> {
     let args: Vec<&str> = text.split_whitespace().skip(1).collect();
     let (symbol, range) = match args[..] {
-        [symbol] => (symbol, chart_data::Range::Day),
-        [symbol, range] => match chart_data::Range::parse(range) {
+        [symbol] => (symbol, market::history::Range::Day),
+        [symbol, range] => match market::history::Range::parse(range) {
             Some(r) => (symbol, r),
             None => return Ok(Entry::Error(format!("Unknown range: {range}. Use 1d, 5d, 1m, 6m, 1y, 5y or max."))),
         },

@@ -20,7 +20,7 @@ use ratatui::{
 };
 
 use crate::chart::{self, ChartState, Kind, PriceChart};
-use crate::chart_data::{self, Range, Series};
+use crate::market::history::{self, Range, Series};
 use crate::market_view::panel;
 use crate::theme;
 
@@ -45,7 +45,7 @@ impl View {
         let (tx, rx) = mpsc::channel();
         let (symbol, range) = (self.symbol.clone(), self.range);
         thread::spawn(move || {
-            let _ = tx.send(chart_data::fetch(&symbol, range));
+            let _ = tx.send(history::fetch(&symbol, range).map_err(|e| e.to_string()));
         });
         self.pending.insert(self.range, rx);
     }
@@ -144,7 +144,7 @@ pub fn summary(series: &Series, range: Range) -> String {
     let currency = series.currency.as_deref().map(|c| format!(" {c}")).unwrap_or_default();
     let last = series.last().map(|p| chart::price(p, 2)).unwrap_or_else(|| "?".into());
     let change = series.change().map(|(abs, pct)| format!("  {}", change_text(abs, pct))).unwrap_or_default();
-    format!("{} {last}{currency}{change} over {} · {}", series.symbol, range.label(), chart_data::SOURCE)
+    format!("{} {last}{currency}{change} over {} · {}", series.symbol, range.label(), history::SOURCE)
 }
 
 fn change_text(abs: f64, pct: f64) -> String {
@@ -181,18 +181,21 @@ fn draw(frame: &mut Frame, view: &mut View) {
             frame.render_stateful_widget(PriceChart { series, range: view.range, kind: view.kind }, chart_area, &mut view.chart);
         }
         Some(Err(err)) => {
-            let lines = vec![
+            let mut lines = vec![
                 Line::styled(format!("⎿ Couldn't load {} {}", view.symbol, view.range.label()), Style::new().fg(t.error).add_modifier(Modifier::BOLD)),
-                Line::styled(err.clone(), Style::new().fg(t.error)),
+            ];
+            // "every source failed" errors list one source per line.
+            lines.extend(err.lines().map(|l| Line::styled(l.to_string(), Style::new().fg(t.error))));
+            lines.extend([
                 Line::default(),
                 Line::styled("r  retry   1-7  another range   q  back", Style::new().fg(t.faint)),
                 Line::styled("Symbols are Yahoo tickers: AAPL, RELIANCE.NS, 7203.T, 0700.HK, ^GSPC", Style::new().fg(t.faint)),
-            ];
+            ]);
             frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner.inner(ratatui::layout::Margin::new(2, 1)));
         }
         None => {
             let spin = SPINNER[(view.started.elapsed().as_millis() / 150) as usize % SPINNER.len()];
-            let text = format!("{spin} Loading {} {} from {}…", view.symbol, view.range.label(), chart_data::SOURCE);
+            let text = format!("{spin} Loading {} {} from {}…", view.symbol, view.range.label(), history::SOURCE);
             frame.render_widget(Paragraph::new(Line::styled(text, Style::new().fg(t.muted))), inner.inner(ratatui::layout::Margin::new(2, 1)));
         }
     }

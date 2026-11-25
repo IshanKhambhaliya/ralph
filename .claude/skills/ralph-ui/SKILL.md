@@ -16,7 +16,8 @@ Ralph is a Rust terminal app (no GUI) for finance users, styled like Claude Code
 - **Every colour comes from the theme.** Never write `Color::Green` or `Color::Rgb(..)` in a screen. Take `let t = theme::current();` and use its named roles (see below). Raw colours belong only in `src/theme.rs`.
 - **Meaning must survive without colour.** Pure Black has no colours at all. Status is shown with a shape *and* a colour: ● open, ◐ lunch, ○ closed, ◉ selected. Any new state needs its own glyph or word, not just a hue.
 - **Keep the old-terminal look.** Use plain box borders (`BorderType::Plain`) and mostly one colour, and reserve stronger colour for what matters: status, the selection, warnings and errors. Don't add decoration for its own sake.
-- **Don't edit `src/market/`.** It belongs to a separate data/quotes workstream. Using its public API (`market::MARKETS`, `market::find`, `Quote`) is fine.
+- **Don't edit `src/market/` or `src/metals/`.** Each belongs to a separate data workstream (quotes; metal prices and news). Using their public API is fine. `main.rs`, `commands.rs` and `ui.rs` are shared, so re-read them before editing because other agents change them too.
+- **Commit your own UI work** as separate commits, so each agent's changes show up as their own diff. Do this only when the user asks you to commit.
 - **Match the code around you.** Use short doc comments that explain *why*, small functions, and no new dependencies unless you really need them.
 
 ## Map of the UI code
@@ -107,12 +108,10 @@ The three themes are:
 ## Price charts (`/chart`)
 
 - **Files:**
-  - `src/chart_data.rs`: Yahoo history.
+  - `src/market/history.rs`: Yahoo history (`Range`, `Candle`, `Series`, `fetch`). The data agent owns it, so don't edit it.
   - `src/chart.rs`: the `PriceChart` widget, a `StatefulWidget` with `ChartState`.
   - `src/chart_view.rs`: the full-screen view and per-range cache.
-- **Data source:** history comes from Yahoo's chart endpoint, which is keyless and unofficial, rate-limits with HTTP 429, and may be delayed. It lives outside `src/market` because that workstream only fetches latest quotes.
-  - The second host is tried only for passing failures (network, 429, 5xx). A 404 "no data" is reported straight away.
-  - Bars with null fields are dropped, never filled in.
+- **Errors:** `history::fetch` returns `market::Error`. The view turns it into a string, and it can span several lines ("every source failed:" with one source per line), so split it with `.lines()` when drawing.
 - **Spacing:** bars are spaced by index, not time, so nights and weekends leave no gaps. When there are more bars than columns, they are merged with `buckets()`.
 - **Candles:** each cell has 2 vertical half-steps. Up candles are solid blocks (`█▀▄`) and down candles are thin heavy lines (`┃╹╻╿╽`), so they differ in Pure Black too. Colours come from the theme's `up` and `down` roles.
 - **Line:** a braille polyline with Bresenham between closes, in `up` or `down` depending on the change over the range. On 1D, the previous close is drawn as a `┈` baseline.
