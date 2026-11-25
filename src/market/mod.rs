@@ -7,6 +7,8 @@
 mod error;
 mod http;
 
+pub mod history;
+
 pub mod global;
 
 pub mod australia;

@@ -27,6 +27,15 @@ fn agent() -> &'static Agent {
 
 /// GETs `url` and returns the raw body bytes, turning non-2xx answers into `Error::Status`.
 pub fn get_bytes(url: &str, headers: &[(&str, &str)]) -> Result<Vec<u8>, Error> {
+    let (status, body) = get_response(url, headers)?;
+    if !(200..300).contains(&status) {
+        return Err(Error::Status { code: status, body: excerpt(&body) });
+    }
+    Ok(body)
+}
+
+/// GETs `url` and returns status and body whatever the status, for sources that explain errors in the body.
+pub fn get_response(url: &str, headers: &[(&str, &str)]) -> Result<(u16, Vec<u8>), Error> {
     let mut request = agent().get(url).header("User-Agent", USER_AGENT);
     for (name, value) in headers {
         request = request.header(*name, *value);
@@ -34,12 +43,12 @@ pub fn get_bytes(url: &str, headers: &[(&str, &str)]) -> Result<Vec<u8>, Error> 
     let mut response = request.call().map_err(|e| Error::Http(e.to_string()))?;
     let status = response.status().as_u16();
     let body = response.body_mut().read_to_vec().map_err(|e| Error::Http(e.to_string()))?;
-    if !(200..300).contains(&status) {
-        let text = String::from_utf8_lossy(&body);
-        let excerpt: String = text.trim().chars().take(BODY_EXCERPT).collect();
-        return Err(Error::Status { code: status, body: excerpt });
-    }
-    Ok(body)
+    Ok((status, body))
+}
+
+/// The start of a body, for error messages.
+pub fn excerpt(body: &[u8]) -> String {
+    String::from_utf8_lossy(body).trim().chars().take(BODY_EXCERPT).collect()
 }
 
 pub fn get_json(url: &str, headers: &[(&str, &str)]) -> Result<Value, Error> {
